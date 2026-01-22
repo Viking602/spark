@@ -23,34 +23,43 @@ package me.lucko.spark.forge;
 import me.lucko.spark.forge.plugin.ForgeClientSparkPlugin;
 import me.lucko.spark.forge.plugin.ForgeServerSparkPlugin;
 import me.lucko.spark.minecraft.SparkMinecraftMod;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.server.ServerAboutToStartEvent;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.fml.IExtensionPoint;
-import net.minecraftforge.fml.ModContainer;
+import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.fml.loading.FMLPaths;
+import net.minecraftforge.network.NetworkConstants;
 
 import java.nio.file.Path;
 
 @Mod("spark")
 public class ForgeSparkMod implements SparkMinecraftMod {
 
-    private final ModContainer container;
     private final Path configDirectory;
+    private String version;
 
-    public ForgeSparkMod(FMLJavaModLoadingContext ctx) {
-        this.container = ctx.getContainer();
-        this.configDirectory = FMLPaths.CONFIGDIR.get().resolve(this.container.getModId());
+    public ForgeSparkMod() {
+        ModLoadingContext modContext = ModLoadingContext.get();
+        this.version = modContext.getActiveContainer().getModInfo().getVersion().toString();
+        this.configDirectory = FMLPaths.CONFIGDIR.get().resolve("spark");
 
-        FMLClientSetupEvent.getBus(ctx.getModBusGroup()).addListener(this::clientInit);
-        ctx.registerDisplayTest(IExtensionPoint.DisplayTest.IGNORE_ALL_VERSION);
+        FMLJavaModLoadingContext.get().getModEventBus().addListener(this::clientInit);
+        MinecraftForge.EVENT_BUS.addListener(this::serverInit);
 
-        ServerAboutToStartEvent.BUS.addListener(this::serverInit);
+        modContext.registerExtensionPoint(IExtensionPoint.DisplayTest.class,
+                () -> new IExtensionPoint.DisplayTest(
+                        () -> NetworkConstants.IGNORESERVERONLY,
+                        (remote, isServer) -> true
+                ));
     }
 
     public void clientInit(FMLClientSetupEvent e) {
-        ForgeClientSparkPlugin.init(this, e);
+        DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ForgeClientSparkPlugin.init(this, e));
     }
 
     public void serverInit(ServerAboutToStartEvent e) {
@@ -59,7 +68,7 @@ public class ForgeSparkMod implements SparkMinecraftMod {
 
     @Override
     public String getVersion() {
-        return this.container.getModInfo().getVersion().toString();
+        return this.version;
     }
 
     @Override

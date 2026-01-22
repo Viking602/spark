@@ -4,12 +4,12 @@ plugins {
 }
 
 tasks.withType(JavaCompile) {
-    // override, compile targeting J21
-    options.release = 21
+    // override, compile targeting J17 for MC 1.20.1 (compatible with JDK 25 runtime)
+    options.release = 17
 }
 
 minecraft {
-    mappings channel: 'official', version: '1.21.11'
+    mappings channel: 'official', version: '1.20.1'
     accessTransformer = file('src/main/resources/META-INF/accesstransformer.cfg')
     reobf = false
 }
@@ -20,8 +20,7 @@ configurations {
 }
 
 dependencies {
-    minecraft 'net.minecraftforge:forge:1.21.11-61.0.0'
-    annotationProcessor 'net.minecraftforge:eventbus-validator:7.0-beta.12'
+    minecraft 'net.minecraftforge:forge:1.20.1-47.4.10'
     shade project(':spark-common')
     shade project(':spark-minecraft')
 }

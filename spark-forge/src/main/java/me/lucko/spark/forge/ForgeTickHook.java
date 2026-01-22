@@ -22,45 +22,42 @@ package me.lucko.spark.forge;
 
 import me.lucko.spark.common.tick.AbstractTickHook;
 import me.lucko.spark.common.tick.TickHook;
+import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.eventbus.api.bus.EventBus;
-import net.minecraftforge.eventbus.api.listener.EventListener;
-import org.jspecify.annotations.NonNull;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 public abstract class ForgeTickHook extends AbstractTickHook implements TickHook {
-    private final EventBus<? extends @NonNull TickEvent> bus;
-    private EventListener listener;
-
-    protected ForgeTickHook(EventBus<? extends @NonNull TickEvent> bus) {
-        this.bus = bus;
-    }
-
-    public void onTick(TickEvent e) {
-        onTick();
-    }
+    private boolean registered = false;
 
     @Override
     public void start() {
-        this.listener = this.bus.addListener(this::onTick);
+        MinecraftForge.EVENT_BUS.register(this);
+        this.registered = true;
     }
 
     @Override
     public void close() {
-        if (this.listener != null) {
-            this.bus.removeListener(this.listener);
-            this.listener = null;
+        if (this.registered) {
+            MinecraftForge.EVENT_BUS.unregister(this);
+            this.registered = false;
         }
     }
 
     public static final class Server extends ForgeTickHook {
-        public Server() {
-            super(TickEvent.ServerTickEvent.Pre.BUS);
+        @SubscribeEvent
+        public void onServerTick(TickEvent.ServerTickEvent e) {
+            if (e.phase == TickEvent.Phase.START) {
+                onTick();
+            }
         }
     }
 
     public static final class Client extends ForgeTickHook {
-        public Client() {
-            super(TickEvent.ClientTickEvent.Pre.BUS);
+        @SubscribeEvent
+        public void onClientTick(TickEvent.ClientTickEvent e) {
+            if (e.phase == TickEvent.Phase.START) {
+                onTick();
+            }
         }
     }
 

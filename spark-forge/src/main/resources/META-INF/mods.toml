@@ -1,5 +1,5 @@
 modLoader="javafml"
-loaderVersion="[34,)"
+loaderVersion="[47,)"
 authors="Luck"
 license="GPLv3"
 
@@ -12,6 +12,13 @@ description="${pluginDescription}"
 [[dependencies.spark]]
     modId="forge"
     mandatory=true
-    versionRange="[34,)"
+    versionRange="[47,)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.spark]]
+    modId="minecraft"
+    mandatory=true
+    versionRange="[1.20.1,1.21)"
     ordering="NONE"
     side="BOTH"

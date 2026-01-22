@@ -24,11 +24,25 @@ import com.google.common.collect.ImmutableMap;
 import me.lucko.spark.common.monitor.ping.PlayerPingProvider;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
 
+import java.lang.reflect.Field;
 import java.util.Map;
 
 public class MinecraftPlayerPingProvider implements PlayerPingProvider {
     private final MinecraftServer server;
+    private static final Field LATENCY_FIELD;
+
+    static {
+        Field field = null;
+        try {
+            field = ServerGamePacketListenerImpl.class.getDeclaredField("latency");
+            field.setAccessible(true);
+        } catch (NoSuchFieldException e) {
+            e.printStackTrace();
+        }
+        LATENCY_FIELD = field;
+    }
 
     public MinecraftPlayerPingProvider(MinecraftServer server) {
         this.server = server;
@@ -38,8 +52,20 @@ public class MinecraftPlayerPingProvider implements PlayerPingProvider {
     public Map<String, Integer> poll() {
         ImmutableMap.Builder<String, Integer> builder = ImmutableMap.builder();
         for (ServerPlayer player : this.server.getPlayerList().getPlayers()) {
-            builder.put(player.getGameProfile().name(), player.connection.latency());
+            int latency = getLatency(player.connection);
+            builder.put(player.getGameProfile().getName(), latency);
         }
         return builder.build();
+    }
+
+    private static int getLatency(ServerGamePacketListenerImpl connection) {
+        if (LATENCY_FIELD == null) {
+            return 0;
+        }
+        try {
+            return LATENCY_FIELD.getInt(connection);
+        } catch (IllegalAccessException e) {
+            return 0;
+        }
     }
 }

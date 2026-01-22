@@ -39,30 +39,50 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraftforge.client.ClientCommandHandler;
 import net.minecraftforge.client.event.RegisterClientCommandsEvent;
-import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
-import net.minecraftforge.eventbus.api.bus.BusGroup;
-import net.minecraftforge.eventbus.api.listener.EventListener;
-import net.minecraftforge.eventbus.api.listener.SubscribeEvent;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import net.minecraftforge.forgespi.language.IModInfo;
 
-import java.lang.invoke.MethodHandles;
+import java.lang.reflect.Field;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.stream.Stream;
 
 public class ForgeClientSparkPlugin extends MinecraftClientSparkPlugin<ForgeSparkMod, CommandSourceStack> {
+    private static final Field GAME_THREAD_FIELD;
+
+    static {
+        Field field = null;
+        try {
+            field = Minecraft.class.getDeclaredField("gameThread");
+            field.setAccessible(true);
+        } catch (NoSuchFieldException e) {
+            e.printStackTrace();
+        }
+        GAME_THREAD_FIELD = field;
+    }
 
     public static void init(ForgeSparkMod mod, FMLClientSetupEvent event) {
         ForgeClientSparkPlugin plugin = new ForgeClientSparkPlugin(mod, Minecraft.getInstance());
         plugin.enable();
     }
 
-    private Collection<EventListener> listeners = Collections.emptyList();
+    private boolean registered = false;
 
     public ForgeClientSparkPlugin(ForgeSparkMod mod, Minecraft minecraft) {
-        super(mod, minecraft, () -> minecraft.gameThread);
+        super(mod, minecraft, () -> getGameThread(minecraft));
+    }
+
+    private static Thread getGameThread(Minecraft minecraft) {
+        if (GAME_THREAD_FIELD == null) {
+            return Thread.currentThread();
+        }
+        try {
+            return (Thread) GAME_THREAD_FIELD.get(minecraft);
+        } catch (IllegalAccessException e) {
+            return Thread.currentThread();
+        }
     }
 
     @Override
@@ -70,7 +90,8 @@ public class ForgeClientSparkPlugin extends MinecraftClientSparkPlugin<ForgeSpar
         super.enable();
 
         // register listeners
-        this.listeners = BusGroup.DEFAULT.register(MethodHandles.lookup(), this);
+        MinecraftForge.EVENT_BUS.register(this);
+        this.registered = true;
     }
 
     @Override
@@ -78,21 +99,15 @@ public class ForgeClientSparkPlugin extends MinecraftClientSparkPlugin<ForgeSpar
         super.disable();
 
         // unregister listeners
-        if (!this.listeners.isEmpty()) {
-            BusGroup.DEFAULT.unregister(this.listeners);
+        if (this.registered) {
+            MinecraftForge.EVENT_BUS.unregister(this);
+            this.registered = false;
         }
-        this.listeners = Collections.emptyList();
     }
 
     @SubscribeEvent
     public void onRegisterClientCommands(RegisterClientCommandsEvent e) {
         registerCommands(e.getDispatcher(), this, this, "sparkc", "sparkclient");
-    }
-
-    // not used - workaround for the idiotic Forge limitation that requires listeners using the @SubscribeEvent annotation to have at least two listener methods
-    @SubscribeEvent
-    public void onRegisterClientReloadListeners(RegisterClientReloadListenersEvent event) {
-
     }
 
     @Override

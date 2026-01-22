@@ -3,8 +3,12 @@ plugins {
 }
 
 tasks.withType(JavaCompile) {
-    // override, compile targeting J21
-    options.release = 21
+    // override, compile targeting J17 for MC 1.20.1 (compatible with JDK 25 runtime)
+    options.release = 17
+}
+
+loom {
+    accessWidenerPath = file("src/main/resources/spark.accesswidener")
 }
 
 repositories {
@@ -13,7 +17,7 @@ repositories {
 }
 
 dependencies {
-    minecraft 'com.mojang:minecraft:1.21.11'
+    minecraft 'com.mojang:minecraft:1.20.1'
     mappings loom.officialMojangMappings()
 
     implementation project(':spark-common')

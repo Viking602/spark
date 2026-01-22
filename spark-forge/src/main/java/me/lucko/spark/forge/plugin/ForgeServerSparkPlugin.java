@@ -38,22 +38,20 @@ import me.lucko.spark.minecraft.plugin.MinecraftServerSparkPlugin;
 import me.lucko.spark.minecraft.sender.MinecraftServerCommandSender;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.permissions.Permission;
-import net.minecraft.server.permissions.PermissionLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.server.ServerAboutToStartEvent;
 import net.minecraftforge.event.server.ServerStoppingEvent;
-import net.minecraftforge.eventbus.api.bus.BusGroup;
-import net.minecraftforge.eventbus.api.listener.EventListener;
-import net.minecraftforge.eventbus.api.listener.SubscribeEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.forgespi.language.IModInfo;
+import net.minecraftforge.server.permission.PermissionAPI;
 import net.minecraftforge.server.permission.events.PermissionGatherEvent;
 import net.minecraftforge.server.permission.nodes.PermissionNode;
 import net.minecraftforge.server.permission.nodes.PermissionNode.PermissionResolver;
 import net.minecraftforge.server.permission.nodes.PermissionTypes;
 
-import java.lang.invoke.MethodHandles;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
@@ -67,22 +65,22 @@ public class ForgeServerSparkPlugin extends MinecraftServerSparkPlugin<ForgeSpar
         ForgeServerSparkPlugin plugin = new ForgeServerSparkPlugin(mod, event.getServer());
         plugin.enable();
     }
-    private static final Permission PERMISSION_LEVEL_OWNERS = new Permission.HasCommandLevel(PermissionLevel.OWNERS);
+
     private static final PermissionResolver<Boolean> DEFAULT_PERMISSION_VALUE = (player, playerUUID, context) -> {
         if (player == null) {
             return false;
         }
 
         MinecraftServer server = player.level().getServer();
-        if (server != null && server.isSingleplayerOwner(player.nameAndId())) {
+        if (server != null && server.isSingleplayerOwner(player.getGameProfile())) {
             return true;
         }
 
-        return player.permissions().hasPermission(PERMISSION_LEVEL_OWNERS);
+        return player.hasPermissions(4);
     };
 
     private Map<String, PermissionNode<Boolean>> registeredPermissions = Collections.emptyMap();
-    private Collection<EventListener> listeners = Collections.emptyList();
+    private boolean registered = false;
 
     public ForgeServerSparkPlugin(ForgeSparkMod mod, MinecraftServer server) {
         super(mod, server);
@@ -93,7 +91,8 @@ public class ForgeServerSparkPlugin extends MinecraftServerSparkPlugin<ForgeSpar
         super.enable();
 
         // register listeners
-        this.listeners = BusGroup.DEFAULT.register(MethodHandles.lookup(), this);
+        MinecraftForge.EVENT_BUS.register(this);
+        this.registered = true;
     }
 
     @Override
@@ -101,10 +100,10 @@ public class ForgeServerSparkPlugin extends MinecraftServerSparkPlugin<ForgeSpar
         super.disable();
 
         // unregister listeners
-        if (!this.listeners.isEmpty()) {
-            BusGroup.DEFAULT.unregister(this.listeners);
+        if (this.registered) {
+            MinecraftForge.EVENT_BUS.unregister(this);
+            this.registered = false;
         }
-        this.listeners = Collections.emptyList();
     }
 
     @SubscribeEvent
